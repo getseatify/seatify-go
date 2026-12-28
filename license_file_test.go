@@ -74,7 +74,7 @@ func contentsJSON(t *testing.T, contents LicenseFileContents) map[string]any {
 		license["name"] = nil
 	}
 
-	encoded, err := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"meta": map[string]any{
 			"issued": contents.Meta.IssuedAt,
 			"expiry": contents.Meta.ExpiresAt,
@@ -93,7 +93,15 @@ func contentsJSON(t *testing.T, contents LicenseFileContents) map[string]any {
 			"strategy":             contents.Expiration.Strategy,
 			"grace_period_seconds": seconds(contents.Expiration.GracePeriod),
 		},
-	})
+	}
+	if processes := contents.ProcessHeartbeat; processes != nil {
+		fields["process_heartbeat"] = map[string]any{
+			"tracked":          processes.Tracked,
+			"interval_seconds": seconds(processes.Interval),
+			"grace_seconds":    seconds(processes.Grace),
+		}
+	}
+	encoded, err := json.Marshal(fields)
 	if err != nil {
 		t.Fatal(err)
 	}

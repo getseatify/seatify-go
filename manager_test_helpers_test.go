@@ -40,6 +40,7 @@ var (
 	untrackedValidBody = strings.NewReplacer(heartbeatRequired, heartbeatNotRequired, processesTracked, processesNotTracked).Replace(validBody)
 	heartbeatBody      = strings.Replace(validBody, processesTracked, processesNotTracked, 1)
 	processOnlyBody    = strings.Replace(validBody, heartbeatRequired, heartbeatNotRequired, 1)
+	processSpawnedBody = strings.Replace(spawnedBody, heartbeatRequired, heartbeatNotRequired, 1)
 	trialValidBody     = strings.Replace(untrackedValidBody, validBodyLicenseExpiry, `"expires_at":"`+trialExpiresAtText+`","activated_at":"2027-01-15T08:00:00Z","trial":true}`, 1)
 	trialSuspendedBody = strings.Replace(suspendedBody, suspendedBodyLicenseTail, `"activated_at":null,"trial":true}`, 1)
 
@@ -74,6 +75,7 @@ type testLicenseFile struct {
 	licenseExpiresAt string
 	trial            bool
 	heartbeat        string
+	processHeartbeat string
 	algorithm        LicenseFileAlgorithm
 	strategy         ExpirationStrategy
 	gracePeriod      time.Duration
@@ -101,7 +103,7 @@ func (f testLicenseFile) build() string {
 	if f.gracePeriod > 0 {
 		gracePeriodSeconds = int(f.gracePeriod / time.Second)
 	}
-	contents, _ := json.Marshal(map[string]any{
+	contents := map[string]any{
 		"meta": map[string]any{
 			"issued": orDefault(f.issued, "2027-01-15T08:00:00Z"), "expiry": orDefault(f.expiry, "2027-02-14T08:00:00Z"),
 			"ttl": 2592000, "scope": scope,
@@ -115,10 +117,15 @@ func (f testLicenseFile) build() string {
 		"entitlements": []Entitlement{{Code: "API_ACCESS", Name: "API Access"}, {Code: "AUDIT_LOG", Name: "Audit Log"}},
 		"heartbeat":    json.RawMessage(orDefault(f.heartbeat, `{"required":false,"interval_seconds":null,"grace_seconds":null}`)),
 		"expiration":   map[string]any{"strategy": orDefault(string(f.strategy), "expire"), "grace_period_seconds": gracePeriodSeconds},
-	})
+	}
+	// A file from an older License API does not have this field.
+	if f.processHeartbeat != "" {
+		contents["process_heartbeat"] = json.RawMessage(f.processHeartbeat)
+	}
+	encodedContents, _ := json.Marshal(contents)
 
 	encode := base64.StdEncoding.EncodeToString
-	encoded := encode(contents)
+	encoded := encode(encodedContents)
 	algorithm := f.algorithm
 	if algorithm == "" {
 		algorithm = LicenseFilePlain
@@ -132,7 +139,7 @@ func (f testLicenseFile) build() string {
 		block, _ := aes.NewCipher(key[:])
 		gcm, _ := cipher.NewGCM(block)
 		nonce := make([]byte, gcm.NonceSize())
-		sealed := gcm.Seal(nil, nonce, contents, nil)
+		sealed := gcm.Seal(nil, nonce, encodedContents, nil)
 		tagStart := len(sealed) - gcm.Overhead()
 		encoded = encode(sealed[:tagStart]) + "." + encode(nonce) + "." + encode(sealed[tagStart:])
 	}

@@ -13,7 +13,12 @@ import (
 	"time"
 )
 
-var checkedOutFile = testLicenseFile{}.build()
+var (
+	// This file has no process settings, as a file from an older License API.
+	checkedOutFile  = testLicenseFile{}.build()
+	processesFile   = testLicenseFile{processHeartbeat: `{"tracked":true,"interval_seconds":300,"grace_seconds":120}`}.build()
+	noProcessesFile = testLicenseFile{processHeartbeat: `{"tracked":false,"interval_seconds":null,"grace_seconds":null}`}.build()
+)
 
 func newTestManagerConfig() LicenseManagerConfig {
 	config := newTestServer("").config()
@@ -987,6 +992,29 @@ func TestImportUnderAPolicyWithHeartbeatsNeedsAConfirmedLease(t *testing.T) {
 	}
 }
 
+func TestImportUnderAPolicyWithProcessesNeedsAConfirmedLease(t *testing.T) {
+	for name, answer := range map[string]string{"with a network": processSpawnedBody, "without a network": ""} {
+		t.Run(name, func(t *testing.T) {
+			runManagerTest(t, func(h *managerTest) {
+				h.transport.goOffline()
+				h.transport.set("processes/spawn", answer)
+				manager := h.manager()
+
+				h.expectNoError(manager.ImportLicense(h.t.Context(), ImportLicenseRequest{LicenseKey: testLicenseKey, LicenseFile: processesFile}))
+
+				if answer == "" {
+					h.expectUnverified(manager, ErrNetwork)
+				} else {
+					h.expectKind(manager, StateLicensed)
+				}
+				if paths := h.transport.sentPaths(); slices.Index(paths, "processes/spawn") != 0 || h.stored().ProcessHeartbeatSeconds != 300 {
+					t.Errorf("The requests are %v.", paths)
+				}
+			})
+		})
+	}
+}
+
 func TestFailedImportKeepsTheStateAndStoresNoLicense(t *testing.T) {
 	for name, test := range map[string]struct {
 		change   func(h *managerTest)
@@ -1408,6 +1436,61 @@ func TestLicenseFileWithHeartbeatsNeedsAConfirmedLease(t *testing.T) {
 			})
 		})
 	}
+}
+
+func TestLicenseFileWithProcessesNeedsAConfirmedLease(t *testing.T) {
+	for name, answer := range map[string]string{"with a network": processSpawnedBody, "without a network": ""} {
+		t.Run(name, func(t *testing.T) {
+			runManagerTest(t, func(h *managerTest) {
+				h.save(storedLicense{LicenseFile: processesFile})
+				h.transport.goOffline()
+				h.transport.set("processes/spawn", answer)
+
+				manager := h.startedManager()
+				synctest.Wait()
+
+				if answer == "" {
+					h.expectUnverified(manager, ErrNetwork)
+				} else {
+					h.expectKind(manager, StateLicensed)
+				}
+				if h.stored().ProcessHeartbeatSeconds != 300 {
+					t.Errorf("The stored license is %+v.", h.stored())
+				}
+				h.expectPaths("processes/spawn", "validate")
+			})
+		})
+	}
+}
+
+func TestLicenseFileReplacesTheStoredProcessInterval(t *testing.T) {
+	runManagerTest(t, func(h *managerTest) {
+		h.save(storedLicense{LicenseFile: processesFile, ProcessHeartbeatSeconds: 86400})
+		h.transport.goOffline()
+
+		h.expectUnverified(h.startedManager(), ErrNetwork)
+		if h.stored().ProcessHeartbeatSeconds != 300 {
+			t.Errorf("The stored license is %+v.", h.stored())
+		}
+	})
+}
+
+// A license keeps its own process limit after its policy stops tracking processes. A spawn is then refused, so
+// the limit must not make the manager wait for a lease.
+func TestLicenseFileWithOnlyAProcessLimitGrantsAccessWithoutANetwork(t *testing.T) {
+	runManagerTest(t, func(h *managerTest) {
+		h.save(storedLicense{LicenseFile: noProcessesFile})
+		h.transport.goOffline()
+
+		manager := h.startedManager()
+		synctest.Wait()
+
+		state := h.expectKind(manager, StateLicensed)
+		if limit := state.License.Limits.MaxProcesses; limit == nil || *limit != 1 {
+			t.Errorf("The limits are %+v.", state.License.Limits)
+		}
+		h.expectPaths("validate")
+	})
 }
 
 func TestCopyDoesNotWriteBackALicenseThatAnotherCopyRemoved(t *testing.T) {

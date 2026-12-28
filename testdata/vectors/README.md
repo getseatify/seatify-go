@@ -69,6 +69,7 @@ The SDK must not compare the signed date with the clock in these cases.
 
 - A file for the whole license must open when `fingerprint` is `null`. This proves that the SDK reads the device only for a file that belongs to one device.
 - These cases open a file and do not check it at a time. Most of the files have expired or will expire, so a test must not compare them with the current time.
+- Only the files `*-processes-tracked.json` and `*-processes-not-tracked.json` have the field `process_heartbeat`. The other files show the format of older files. An SDK must open them and must keep the difference between a missing field and a field with `tracked: false`.
 - The two files `worked-example-*.json` were signed by another program. They have no field `trial`, and an SDK must read a missing field as `false`.
 
 ## `fingerprints/`

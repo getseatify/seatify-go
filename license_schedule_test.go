@@ -25,11 +25,12 @@ var (
 		`{"code":"EXPORT_4K","name":"4K Export"}`, `{"code":"AUDIT_LOG","name":"Audit Log"}`,
 		`"limits":{"max_devices":50,"max_seats":null,"max_processes":4}`, `"limits":{"max_devices":6,"max_seats":null,"max_processes":1}`,
 	).Replace(untrackedValidBody)
-	expiringBody      = strings.Replace(matchingValidBody, "2027-06-01T00:00:00Z", soonText, 1)
-	expiredBody       = strings.Replace(trialEndedBody, `,"trial":true`, "", 1)
-	trialEndsSoonBody = strings.Replace(trialValidBody, trialExpiresAtText, soonText, 1)
-	trialLimitBody    = strings.Replace(trialRefusedBody, "trial_not_enabled", "trial_limit_reached", 1)
-	leaseEndedBody    = trackedRefusalBody(ReasonNotClaimed)
+	matchingProcessesBody = strings.Replace(matchingValidBody, processesNotTracked, `"process_heartbeat":{"tracked":true,"interval_seconds":300,"grace_seconds":120}`, 1)
+	expiringBody          = strings.Replace(matchingValidBody, "2027-06-01T00:00:00Z", soonText, 1)
+	expiredBody           = strings.Replace(trialEndedBody, `,"trial":true`, "", 1)
+	trialEndsSoonBody     = strings.Replace(trialValidBody, trialExpiresAtText, soonText, 1)
+	trialLimitBody        = strings.Replace(trialRefusedBody, "trial_not_enabled", "trial_limit_reached", 1)
+	leaseEndedBody        = trackedRefusalBody(ReasonNotClaimed)
 )
 
 func trackedRefusalBody(reason LicenseReason) string {
@@ -810,6 +811,79 @@ func TestLicenseFileFollowsAPolicyThatStartsOrStopsRequiringHeartbeats(t *testin
 			h.expectKind(h.startedManager(), StateLicensed)
 		})
 	})
+}
+
+func TestLicenseFileFollowsAPolicyThatStartsOrStopsTrackingProcesses(t *testing.T) {
+	for name, file := range map[string]string{"starts": noProcessesFile, "starts, with an older file": checkedOutFile} {
+		t.Run(name, func(t *testing.T) {
+			runManagerTest(t, func(h *managerTest) {
+				h.save(storedLicense{LicenseFile: file})
+				h.transport.set("validate", matchingProcessesBody)
+				h.transport.set("check-out", checkOutBody(processesFile))
+				h.transport.set("processes/spawn", processSpawnedBody)
+				h.transport.set("processes/exit", exitedBody)
+				manager := h.startedManager()
+				synctest.Wait()
+				h.expectKind(manager, StateLicensed)
+				h.expectPaths("validate", "check-out", "processes/spawn")
+
+				manager.Stop(h.t.Context())
+				h.transport.goOffline()
+				h.expectUnverified(h.startedManager(), ErrNetwork)
+			})
+		})
+	}
+
+	t.Run("stops", func(t *testing.T) {
+		runManagerTest(t, func(h *managerTest) {
+			h.save(storedLicense{LicenseFile: processesFile})
+			h.transport.set("validate", matchingProcessesBody)
+			h.transport.set("processes/spawn", processSpawnedBody)
+			manager := h.startedManager()
+			h.waitUntil(time.Minute)
+			h.expectPaths("processes/spawn", "validate")
+
+			h.transport.set("validate", matchingValidBody)
+			h.transport.set("check-out", checkOutBody(noProcessesFile))
+			h.transport.set("processes/heartbeat", refusedBody(ReasonProcessTrackingNotEnabled))
+			h.waitUntil(5 * time.Hour)
+			h.expectKind(manager, StateLicensed)
+			h.expectRequests("processes/spawn 0s", "validate 0s", "processes/heartbeat 4m30s", "validate 4m31s", "check-out 4m31s")
+
+			manager.Stop(h.t.Context())
+			h.transport.goOffline()
+			h.expectKind(h.startedManager(), StateLicensed)
+		})
+	})
+}
+
+func TestValidationComparesTheProcessSettingsWithTheFile(t *testing.T) {
+	for name, test := range map[string]struct {
+		file, validation string
+		isRenewed        bool
+	}{
+		"the same settings":      {processesFile, matchingProcessesBody, false},
+		"another interval":       {processesFile, strings.Replace(matchingProcessesBody, `"interval_seconds":300`, `"interval_seconds":600`, 1), true},
+		"another grace period":   {processesFile, strings.Replace(matchingProcessesBody, `"grace_seconds":120`, `"grace_seconds":60`, 1), true},
+		"not tracked":            {noProcessesFile, matchingValidBody, false},
+		"an older file":          {checkedOutFile, matchingValidBody, false},
+		"an older file, tracked": {checkedOutFile, matchingProcessesBody, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runManagerTest(t, func(h *managerTest) {
+				h.save(storedLicense{LicenseFile: test.file})
+				h.transport.set("validate", test.validation)
+				h.transport.set("processes/spawn", processSpawnedBody)
+
+				h.startedManager()
+				synctest.Wait()
+
+				if isRenewed := slices.Contains(h.transport.sentPaths(), "check-out"); isRenewed != test.isRenewed {
+					t.Errorf("The requests are %v.", h.transport.sentPaths())
+				}
+			})
+		})
+	}
 }
 
 func TestEntitlementsAreComparedInAnyOrder(t *testing.T) {
