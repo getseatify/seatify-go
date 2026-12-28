@@ -301,6 +301,16 @@ func TestErrorStatusOfTheDistributionAPI(t *testing.T) {
 			},
 		},
 		{
+			name: "429 with too many seconds", status: 429,
+			body:       `{"message":"There are too many requests. Try again later."}`,
+			retryAfter: "99999999999999999999999",
+			expected:   ErrRateLimited,
+			check: func(err error) bool {
+				var limited *RateLimitedError
+				return errors.As(err, &limited) && limited.RetryAfter > maxRetryAfter
+			},
+		},
+		{
 			name: "500", status: 500,
 			body:     `<html></html>`,
 			expected: ErrUnexpectedStatus,

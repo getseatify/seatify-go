@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -192,7 +193,8 @@ func licenseAPIError(res *http.Response, body []byte) error {
 		return ErrInvalidPublishableKey
 	case http.StatusTooManyRequests:
 		seconds, err := strconv.ParseUint(res.Header.Get("Retry-After"), 10, 32)
-		if err != nil {
+		// A number that is too large must not become a short wait. ParseUint returns its largest value then.
+		if err != nil && !errors.Is(err, strconv.ErrRange) {
 			seconds = 0
 		}
 
