@@ -1,17 +1,29 @@
 # Seatify for Go
 
-The Seatify Go SDK adds license keys from [Seatify](https://seatify.dev) to a Go application. Every answer from Seatify is verified against the signing keys that the application embeds.
+[![Go Reference](https://pkg.go.dev/badge/github.com/getseatify/seatify-go.svg)](https://pkg.go.dev/github.com/getseatify/seatify-go)
 
-> [!IMPORTANT]
-> This SDK is in development and has no release yet. It has the requests of the License API, license files, the update check and the license manager.
+The Seatify Go SDK keeps the [Seatify](https://seatify.dev) license of a Go application valid. It also starts trials and checks for updates. Every answer from Seatify is verified against the signing keys that the application embeds.
 
 ## Requirements
 
 - Go 1.26 or later
+- macOS, Windows or Linux. On another platform, the application sets its own [device](#the-device).
+
+The only dependency is `golang.org/x/sys`. The SDK does not need cgo.
+
+## Installation
+
+```bash
+go get github.com/getseatify/seatify-go
+```
+
+## Examples
+
+The folder [`examples`](examples) has small programs that you can run: a command-line tool with a license, a service, an update check and a license check without the license manager.
 
 ## Usage
 
-Copy the publishable key of your product from the Seatify dashboard. Also copy the key ID and the public key of your signing key. Embed these values in your application.
+Copy the product ID and the publishable key of your product from the Seatify dashboard. Also copy the key ID and the public key of your signing key. Embed these values in your application.
 
 ### The license manager
 
@@ -55,6 +67,17 @@ return run(ctx)
 ```
 
 `os.Exit` and `log.Fatal` skip deferred calls. Call `Stop` before them.
+
+Activate the license key that the user enters:
+
+```go
+err := manager.Activate(ctx, seatify.ActivateRequest{LicenseKey: licenseKey})
+
+var refused *seatify.LicenseRefusedError
+if errors.As(err, &refused) {
+	return fmt.Errorf("the license was refused: %s", refused.Reason)
+}
+```
 
 | Method | Purpose |
 | --- | --- |
@@ -301,6 +324,11 @@ if errors.As(err, &limited) {
 	time.Sleep(limited.RetryAfter)
 }
 ```
+
+## Documentation
+
+- The [reference](https://pkg.go.dev/github.com/getseatify/seatify-go) on pkg.go.dev describes every type and method.
+- The [Seatify documentation](https://seatify.dev/docs/) has the guides and the API reference.
 
 ## License
 
