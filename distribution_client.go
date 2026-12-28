@@ -118,6 +118,7 @@ func (c *DistributionClient) CheckForUpdate(ctx context.Context, request UpdateR
 		request.Platform, request.Arch = "", ""
 	}
 
+	// url.Values sorts the parameters. The signatures of the recorded test answers cover this order.
 	var query strings.Builder
 	query.WriteString("version=" + url.QueryEscape(request.Version))
 	for _, parameter := range []struct{ name, value string }{

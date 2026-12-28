@@ -18,7 +18,9 @@ const (
 	// must not keep the state at loading for the 60 seconds of a client.
 	managerHTTPTimeout = 15 * time.Second
 
-	// A program that ends must not wait long for its last requests.
+	// A program that ends must not wait long for its last requests. A command-line tool often runs for
+	// less time than one request. Without this wait, the tool would never see a revocation or get a new
+	// license file.
 	stopTimeout = 2 * time.Second
 
 	// Work that is due within this time runs together with the work that is due now.
@@ -1172,7 +1174,8 @@ func (m *LicenseManager) storeTime() error {
 }
 
 // Another copy of the application can release or replace the license while this copy runs. A save would
-// then bring the old license back.
+// then bring the old license back. No lock covers the read and the save, so two copies that write in the
+// same moment can still replace the value of each other.
 func (m *LicenseManager) persist() error {
 	current, err := m.store.load()
 	if err == nil && (current == nil || current.LicenseKey != m.stored.LicenseKey) {

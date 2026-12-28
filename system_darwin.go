@@ -32,6 +32,7 @@ func readHardwareID() (string, error) {
 	return fmt.Sprintf("%X-%X-%X-%X-%X", id[:4], id[4:6], id[6:8], id[8:10], id[10:]), nil
 }
 
+// The system function for the computer name needs cgo.
 func readHostname() string {
 	name, err := exec.Command("/usr/sbin/scutil", "--get", "ComputerName").Output()
 	if err != nil {
@@ -63,6 +64,7 @@ func readModel() string {
 	return model
 }
 
+// The system function for the preferred languages needs cgo.
 func readLocale() string {
 	languages, err := exec.Command("/usr/bin/defaults", "read", "-g", "AppleLanguages").Output()
 	if err != nil {
