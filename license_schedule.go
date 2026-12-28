@@ -358,6 +358,7 @@ func (m *LicenseManager) needsNewLicenseFile(check LicenseCheck) bool {
 		!isSameLimit(check.Limits.MaxDevices, file.Limits.MaxDevices) ||
 		!isSameLimit(check.Limits.MaxSeats, file.Limits.MaxSeats) ||
 		!isSameLimit(check.Limits.MaxProcesses, file.Limits.MaxProcesses) ||
+		check.Heartbeat != file.Heartbeat ||
 		!slices.Equal(sortedEntitlements(check.Entitlements), sortedEntitlements(file.Entitlements))
 }
 

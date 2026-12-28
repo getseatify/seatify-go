@@ -1382,6 +1382,34 @@ func TestStartWithoutANetworkUnderALeaseIsUnverifiedWithAValidFile(t *testing.T)
 	}
 }
 
+func TestLicenseFileWithHeartbeatsNeedsAConfirmedLease(t *testing.T) {
+	file := testLicenseFile{heartbeat: `{"required":true,"interval_seconds":3600,"grace_seconds":1800}`}.build()
+	for name, answer := range map[string]string{"with a network": heartbeatBody, "without a network": ""} {
+		t.Run(name, func(t *testing.T) {
+			runManagerTest(t, func(h *managerTest) {
+				h.save(storedLicense{LicenseFile: file})
+				h.transport.goOffline()
+				h.transport.set("heartbeat", answer)
+
+				manager := h.startedManager()
+				synctest.Wait()
+
+				if answer == "" {
+					h.expectUnverified(manager, ErrNetwork)
+				} else {
+					h.expectKind(manager, StateLicensed)
+				}
+				if h.stored().HeartbeatSeconds != 3600 {
+					t.Errorf("The stored license is %+v.", h.stored())
+				}
+
+				manager.Stop(h.t.Context())
+				h.expectPaths("heartbeat", "validate", "release")
+			})
+		})
+	}
+}
+
 func TestCopyDoesNotWriteBackALicenseThatAnotherCopyRemoved(t *testing.T) {
 	runManagerTest(t, func(h *managerTest) {
 		h.save(storedLicense{LicenseFile: checkedOutFile})

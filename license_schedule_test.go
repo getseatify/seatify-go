@@ -769,6 +769,49 @@ func TestValidationChecksOutANewFileWhenTheLicenseChanged(t *testing.T) {
 	}
 }
 
+func TestLicenseFileFollowsAPolicyThatStartsOrStopsRequiringHeartbeats(t *testing.T) {
+	withHeartbeats := testLicenseFile{heartbeat: `{"required":true,"interval_seconds":3600,"grace_seconds":1800}`}.build()
+	matchingHeartbeatBody := strings.Replace(matchingValidBody, heartbeatNotRequired, heartbeatRequired, 1)
+
+	t.Run("starts", func(t *testing.T) {
+		runManagerTest(t, func(h *managerTest) {
+			h.save(storedLicense{LicenseFile: checkedOutFile})
+			h.transport.set("validate", matchingHeartbeatBody)
+			h.transport.set("check-out", checkOutBody(withHeartbeats))
+			h.transport.set("heartbeat", matchingHeartbeatBody)
+			manager := h.startedManager()
+			synctest.Wait()
+			h.expectKind(manager, StateLicensed)
+			h.expectPaths("validate", "check-out", "heartbeat")
+
+			manager.Stop(h.t.Context())
+			h.transport.goOffline()
+			h.expectUnverified(h.startedManager(), ErrNetwork)
+		})
+	})
+
+	t.Run("stops", func(t *testing.T) {
+		runManagerTest(t, func(h *managerTest) {
+			h.save(storedLicense{LicenseFile: withHeartbeats})
+			h.transport.set("validate", matchingHeartbeatBody)
+			h.transport.set("heartbeat", matchingHeartbeatBody)
+			manager := h.startedManager()
+			h.waitUntil(time.Minute)
+			h.expectPaths("heartbeat", "validate")
+
+			h.transport.set("validate", matchingValidBody)
+			h.transport.set("heartbeat", refusedBody(ReasonHeartbeatNotRequired))
+			h.waitUntil(5 * time.Hour)
+			h.expectKind(manager, StateLicensed)
+			h.expectRequests("heartbeat 0s", "validate 0s", "heartbeat 59m0s", "validate 59m1s", "check-out 59m1s")
+
+			manager.Stop(h.t.Context())
+			h.transport.goOffline()
+			h.expectKind(h.startedManager(), StateLicensed)
+		})
+	})
+}
+
 func TestEntitlementsAreComparedInAnyOrder(t *testing.T) {
 	runManagerTest(t, func(h *managerTest) {
 		h.save(storedLicense{LicenseFile: checkedOutFile})

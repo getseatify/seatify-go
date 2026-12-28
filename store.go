@@ -119,8 +119,9 @@ type storedLicense struct {
 	LatestSeenAt time.Time    `json:"latest_seen_at"`
 	LicenseFile  string       `json:"license_file,omitempty"`
 
-	// A license file has no process settings. The manager stores the intervals of the policy, so a start
-	// from the file knows whether to spawn without a validation.
+	// A license file has the heartbeat settings of the policy, and they replace the stored interval. The file
+	// has a process limit but no process interval, so the manager stores the interval. A start from the file
+	// then knows whether to spawn without a validation.
 	HeartbeatSeconds        int64 `json:"heartbeat_seconds,omitempty"`
 	ProcessHeartbeatSeconds int64 `json:"process_heartbeat_seconds,omitempty"`
 
