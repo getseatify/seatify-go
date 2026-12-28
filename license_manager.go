@@ -1148,6 +1148,8 @@ func (m *LicenseManager) recordAnswer(check LicenseCheck) error {
 	if !m.stored.applySettings(check) {
 		return nil
 	}
+	// The stored license file still has the old settings. A validation replaces the file.
+	m.schedule.refreshAt = m.now()
 
 	return m.persist()
 }
@@ -1293,6 +1295,10 @@ func (m *LicenseManager) checkStoredFile() fileOutcome {
 	}
 	m.stored.LatestSeenAt = check.LatestSeenAt
 	m.stored.Trial = contents.License.Trial
+	// Seatify signs the license file, so the file decides whether a lease is needed.
+	if contents.Heartbeat.Required {
+		m.stored.HeartbeatSeconds = int64(contents.Heartbeat.Interval / time.Second)
+	}
 	license := m.licenseFromFile(contents, check)
 
 	return fileOutcome{license: &license, check: check}
