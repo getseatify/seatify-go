@@ -149,6 +149,15 @@ func TestErrorStatus(t *testing.T) {
 			},
 		},
 		{
+			name: "429 with too many seconds", status: 429, retryAfter: "99999999999999999999999",
+			body:     `{"message":"There are too many requests. Try again later."}`,
+			expected: ErrRateLimited,
+			check: func(err error) bool {
+				var limited *RateLimitedError
+				return errors.As(err, &limited) && limited.RetryAfter > maxRetryAfter
+			},
+		},
+		{
 			name: "429 without seconds", status: 429,
 			body:     `{"message":"There are too many requests. Try again later."}`,
 			expected: ErrRateLimited,
