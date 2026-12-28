@@ -27,6 +27,10 @@ type LicenseFileContents struct {
 	// Heartbeat has the heartbeat settings of the policy.
 	Heartbeat HeartbeatSettings
 
+	// ProcessHeartbeat has the process settings of the policy. It is nil in a file from an older License
+	// API, which does not write these settings.
+	ProcessHeartbeat *ProcessHeartbeatSettings
+
 	// Expiration has the After expiry rule and the grace period of the policy.
 	Expiration LicenseFileExpiration
 }
@@ -218,6 +222,11 @@ type licenseFileBody struct {
 		IntervalSeconds int64 `json:"interval_seconds"`
 		GraceSeconds    int64 `json:"grace_seconds"`
 	} `json:"heartbeat"`
+	ProcessHeartbeat *struct {
+		Tracked         *bool `json:"tracked"`
+		IntervalSeconds int64 `json:"interval_seconds"`
+		GraceSeconds    int64 `json:"grace_seconds"`
+	} `json:"process_heartbeat"`
 	Expiration struct {
 		Strategy           ExpirationStrategy `json:"strategy"`
 		GracePeriodSeconds int64              `json:"grace_period_seconds"`
@@ -234,6 +243,9 @@ func (b licenseFileBody) isComplete() bool {
 	if b.Limits == nil || b.Entitlements == nil || b.Heartbeat.Required == nil || b.Expiration.Strategy == "" {
 		return false
 	}
+	if b.ProcessHeartbeat != nil && b.ProcessHeartbeat.Tracked == nil {
+		return false
+	}
 
 	for _, entitlement := range b.Entitlements {
 		if entitlement.Code == "" {
@@ -245,7 +257,7 @@ func (b licenseFileBody) isComplete() bool {
 }
 
 func (b licenseFileBody) contents() LicenseFileContents {
-	return LicenseFileContents{
+	contents := LicenseFileContents{
 		Meta: LicenseFileMeta{
 			IssuedAt:  *b.Meta.Issued,
 			ExpiresAt: *b.Meta.Expiry,
@@ -274,4 +286,13 @@ func (b licenseFileBody) contents() LicenseFileContents {
 			GracePeriod: time.Duration(b.Expiration.GracePeriodSeconds) * time.Second,
 		},
 	}
+	if b.ProcessHeartbeat != nil {
+		contents.ProcessHeartbeat = &ProcessHeartbeatSettings{
+			Tracked:  *b.ProcessHeartbeat.Tracked,
+			Interval: time.Duration(b.ProcessHeartbeat.IntervalSeconds) * time.Second,
+			Grace:    time.Duration(b.ProcessHeartbeat.GraceSeconds) * time.Second,
+		}
+	}
+
+	return contents
 }

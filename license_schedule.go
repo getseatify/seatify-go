@@ -359,6 +359,7 @@ func (m *LicenseManager) needsNewLicenseFile(check LicenseCheck) bool {
 		!isSameLimit(check.Limits.MaxSeats, file.Limits.MaxSeats) ||
 		!isSameLimit(check.Limits.MaxProcesses, file.Limits.MaxProcesses) ||
 		check.Heartbeat != file.Heartbeat ||
+		!isSameProcessHeartbeat(check.ProcessHeartbeat, file.ProcessHeartbeat) ||
 		!slices.Equal(sortedEntitlements(check.Entitlements), sortedEntitlements(file.Entitlements))
 }
 
@@ -381,6 +382,16 @@ func isSameTime(a, b *time.Time) bool {
 
 func isSameLimit(a, b *int) bool {
 	return a == b || a != nil && b != nil && *a == *b
+}
+
+// An older License API writes no process settings into the file. A new file can have them only when the policy
+// tracks processes, so a file without them is otherwise kept.
+func isSameProcessHeartbeat(check ProcessHeartbeatSettings, file *ProcessHeartbeatSettings) bool {
+	if file == nil {
+		return !check.Tracked
+	}
+
+	return check == *file
 }
 
 func isReached(date *time.Time, now time.Time) bool {

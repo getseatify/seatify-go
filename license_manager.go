@@ -531,6 +531,9 @@ func (m *LicenseManager) ImportLicense(ctx context.Context, request ImportLicens
 	if contents.Heartbeat.Required {
 		license.HeartbeatSeconds = int64(contents.Heartbeat.Interval / time.Second)
 	}
+	if processes := contents.ProcessHeartbeat; processes != nil && processes.Tracked {
+		license.ProcessHeartbeatSeconds = int64(processes.Interval / time.Second)
+	}
 	if err := m.store.save(license); err != nil {
 		return err
 	}
@@ -1298,6 +1301,9 @@ func (m *LicenseManager) checkStoredFile() fileOutcome {
 	// Seatify signs the license file, so the file decides whether a lease is needed.
 	if contents.Heartbeat.Required {
 		m.stored.HeartbeatSeconds = int64(contents.Heartbeat.Interval / time.Second)
+	}
+	if processes := contents.ProcessHeartbeat; processes != nil && processes.Tracked {
+		m.stored.ProcessHeartbeatSeconds = int64(processes.Interval / time.Second)
 	}
 	license := m.licenseFromFile(contents, check)
 
