@@ -29,6 +29,7 @@ type Store interface {
 	Delete() error
 }
 
+// A keychain needs cgo or another program on macOS, and a server or a container has no keychain.
 type fileStore struct {
 	dir       string
 	productID string

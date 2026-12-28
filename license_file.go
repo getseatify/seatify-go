@@ -62,6 +62,8 @@ type OpenLicenseFileRequest struct {
 // The function returns [ErrInvalidLicenseFile] when a check fails, [ErrInvalidSigningKey] when an
 // embedded key is not a Base64 Ed25519 public key, or the error of the device identity.
 func OpenLicenseFile(request OpenLicenseFileRequest) (LicenseFileContents, error) {
+	// This is an error of the application. ErrInvalidLicenseFile would make the application delete a
+	// good file.
 	if request.Algorithm != LicenseFileEncrypted && request.Algorithm != LicenseFilePlain {
 		return LicenseFileContents{}, fmt.Errorf("seatify: the license file algorithm %q is not valid", request.Algorithm)
 	}
