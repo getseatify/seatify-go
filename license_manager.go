@@ -289,7 +289,7 @@ func (m *LicenseManager) TrialStartPending() bool {
 	return m.trialStartPending
 }
 
-// Start loads the stored license and decides the state. The manager then keeps the license valid in the
+// Start loads the stored license and sets the state. The manager then keeps the license valid in the
 // background until Stop.
 //
 // A valid license file grants access without waiting for the network. The manager then validates the
@@ -475,8 +475,8 @@ type ImportLicenseRequest struct {
 	// LicenseFile is the license file that the application stored.
 	LicenseFile string
 
-	// LatestSeenAt is the latest time that the application has seen. Leave it zero when the application
-	// has not stored one.
+	// LatestSeenAt is the latest time that the application has read. Leave it zero when the
+	// application has not stored one.
 	LatestSeenAt time.Time
 }
 

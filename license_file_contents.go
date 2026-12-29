@@ -84,7 +84,7 @@ type LicenseFileLicense struct {
 	Trial bool
 }
 
-// LicenseFileExpiration has the rules that decide what happens after the expiry date of the license.
+// LicenseFileExpiration has the rules that define what happens after the expiry date of the license.
 type LicenseFileExpiration struct {
 	// Strategy is the After expiry rule of the policy.
 	Strategy ExpirationStrategy
@@ -94,11 +94,11 @@ type LicenseFileExpiration struct {
 	GracePeriod time.Duration
 }
 
-// ExpirationStrategy is the After expiry rule of a policy. The rule decides whether an expired license
-// can still be used.
+// ExpirationStrategy is the After expiry rule of a policy. The rule defines whether an expired
+// license can still be used.
 //
-// The API can get new rules. A rule that this version of the SDK does not know has the text that the
-// API sent, and the SDK handles it like [StrategyExpire].
+// The API can get new rules. A rule that is not in this version of the SDK has the text that the API
+// sent, and the SDK handles it like [StrategyExpire].
 type ExpirationStrategy string
 
 const (
@@ -115,7 +115,7 @@ const (
 
 // LicenseFileCheckRequest is the request of [LicenseFileContents.Check].
 type LicenseFileCheckRequest struct {
-	// LatestSeenAt is the latest time that the application has seen. Leave it zero when the
+	// LatestSeenAt is the latest time that the application has read. Leave it zero when the
 	// application has stored no time yet.
 	LatestSeenAt time.Time
 
@@ -140,7 +140,7 @@ type LicenseFileCheck struct {
 	// Reason is [ReasonExpired] when Valid is false. It is empty when Valid is true.
 	Reason LicenseReason
 
-	// LatestSeenAt is the latest time that the application has seen. Store it, and pass it to the
+	// LatestSeenAt is the latest time that the application has read. Store it, and pass it to the
 	// next check.
 	LatestSeenAt time.Time
 }

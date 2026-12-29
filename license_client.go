@@ -53,8 +53,8 @@ type LicenseClientConfig struct {
 	// devices for each version.
 	//
 	// The client sends the details about the application and the device with a claim, a validation, a
-	// heartbeat, a check-out and a trial start. The dashboard shows them, and they decide nothing
-	// about the license. A detail that is empty is not sent.
+	// heartbeat, a check-out and a trial start. The dashboard shows them, and they have no effect on
+	// the license. A detail that is empty is not sent.
 	AppVersion string
 
 	// AppBuild is the build of the application, such as "812".

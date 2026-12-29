@@ -70,8 +70,8 @@ var (
 	ErrLicenseFileExpired = errors.New("seatify: the license file has expired")
 
 	// ErrClockMovedBack means that the clock of the device shows a time that is earlier than a time
-	// that the application has already seen. Do not use the license file until the clock is correct or
-	// the License API can be reached. [ClockMovedBackError] has the time that was seen.
+	// that the application has already read. Do not use the license file until the clock is correct
+	// or the License API can be reached. [ClockMovedBackError] has that time.
 	ErrClockMovedBack = errors.New("seatify: the clock of this device was moved back")
 
 	// ErrInvalidArtifact means that a downloaded file is not the file of the release, or that no
@@ -219,9 +219,9 @@ func (e *LicenseFileExpiredError) Is(target error) bool {
 	return target == ErrLicenseFileExpired
 }
 
-// ClockMovedBackError is an [ErrClockMovedBack] with the time that was seen.
+// ClockMovedBackError is an [ErrClockMovedBack] with the time that the clock is compared with.
 type ClockMovedBackError struct {
-	// LatestSeenAt is the latest time that the application has seen, or the issue time of the license
+	// LatestSeenAt is the latest time that the application has read, or the issue time of the license
 	// file when that is later.
 	LatestSeenAt time.Time
 }

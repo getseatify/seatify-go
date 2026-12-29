@@ -52,7 +52,7 @@ func (a Artifact) isComplete() bool {
 	return a.ID != "" && a.Filename != "" && a.SHA256 != "" && a.Signature != "" && a.SigningKeyID != "" && a.URL != ""
 }
 
-// Platform is the platform of an [Artifact]. A platform that this version of the SDK does not know has
+// Platform is the platform of an [Artifact]. A platform that is not in this version of the SDK has
 // the text that the API sent.
 type Platform string
 
@@ -67,8 +67,8 @@ const (
 
 const buildPlatform = Platform(runtime.GOOS)
 
-// Architecture is the architecture of an [Artifact]. An architecture that this version of the SDK does
-// not know has the text that the API sent.
+// Architecture is the architecture of an [Artifact]. An architecture that is not in this version of
+// the SDK has the text that the API sent.
 type Architecture string
 
 const (

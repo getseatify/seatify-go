@@ -47,14 +47,14 @@ type LicenseCheck struct {
 	ProcessHeartbeat ProcessHeartbeatSettings
 
 	// SignedAt is the date that the License API signed the answer. You can store it as the latest
-	// time that the application has seen.
+	// time that the application has read.
 	SignedAt time.Time
 }
 
 // LicenseStatus is the state of a license.
 //
-// The API can get new statuses. A status that this version of the SDK does not know has the text
-// that the API sent.
+// The API can get new statuses. A status that is not in this version of the SDK has the text that the
+// API sent.
 type LicenseStatus string
 
 const (

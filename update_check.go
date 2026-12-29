@@ -21,7 +21,7 @@ type UpdateRequest struct {
 	// is not sent.
 	Device *Device
 
-	// Channel is the channel that the check uses. The check sees this channel and every more stable
+	// Channel is the channel that the check uses. The check covers this channel and every more stable
 	// channel. The default is the channel of Version.
 	Channel ReleaseChannel
 
@@ -111,8 +111,8 @@ func (u Update) isComplete() bool {
 
 // ReleaseChannel is the channel of a release.
 //
-// An update check sees its channel and every more stable channel. The channel [ChannelDev] sees only
-// dev releases. A channel that this version of the SDK does not know has the text that the API sent.
+// An update check covers its channel and every more stable channel. The channel [ChannelDev] contains
+// only dev releases. A channel that is not in this version of the SDK has the text that the API sent.
 type ReleaseChannel string
 
 const (
