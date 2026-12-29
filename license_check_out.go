@@ -45,7 +45,7 @@ type LicenseCheckOut struct {
 	TTL time.Duration
 
 	// SignedAt is the date that the License API signed the answer. You can store it as the latest
-	// time that the application has seen.
+	// time that the application has read.
 	SignedAt time.Time
 }
 
