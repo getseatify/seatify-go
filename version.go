@@ -1,3 +1,3 @@
 package seatify
 
-const sdkVersion = "0.1.0"
+const sdkVersion = "0.2.0"
